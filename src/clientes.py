@@ -60,7 +60,7 @@ def editar_cliente(ID: int, nuevos_valores: dict = {}, ruta: str = DB_PATH):
     if not nuevos_valores.keys():
         raise ValueError("Diccionario Vacio")
 
-    columnas_validas = ["nombre,telefono"]
+    columnas_validas = ["nombre", "telefono"]
     for value in nuevos_valores.keys():
         if value not in columnas_validas:
             raise ValueError(f"Columna incorrecta dentro del diccionario:{value}")
