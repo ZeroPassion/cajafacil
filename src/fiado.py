@@ -52,7 +52,7 @@ def registrar_abono(cliente_id, monto, nota=None, ruta=DB_PATH):
         )
         return cursor.lastrowid
 
-    return transaccion(trabajo=trabajo,ruta=ruta)
+    return transaccion(trabajo=trabajo, ruta=ruta)
 
 
 def clientes_con_deuda(ruta=DB_PATH):
@@ -71,3 +71,69 @@ def clientes_con_deuda(ruta=DB_PATH):
         ORDER BY saldo DESC
         """,
     )
+
+
+def estado_cuenta_cliente(cliente_id: int, ruta=DB_PATH) -> dict:
+    """Devuelve toda la información necesaria para emitir el recibo/estado de cuenta de un cliente."""
+    cliente = consult(
+        ruta=ruta,
+        consulta="SELECT id, nombre, telefono FROM clientes WHERE id = ?",
+        parametros=(cliente_id,),
+    )
+    if not cliente:
+        raise ValueError("El cliente no existe.")
+
+    cid, nombre, telefono = cliente[0]
+    saldo = saldo_cliente(cid, ruta=ruta)
+
+    ventas_fiadas = consult(
+        ruta=ruta,
+        consulta="""
+        SELECT v.id, v.fecha, v.total
+        FROM ventas v
+        WHERE v.cliente_id = ? AND v.tipo_pago = 'f'
+        ORDER BY v.fecha DESC
+        """,
+        parametros=(cid,),
+    )
+
+    detalle_compras = []
+    for vid, fecha, total in ventas_fiadas:
+        items = consult(
+            ruta=ruta,
+            consulta="""
+            SELECT p.nombre, d.cantidad, d.precio_unitario
+            FROM detalle_venta d
+            JOIN productos p ON p.id = d.producto_id
+            WHERE d.venta_id = ?
+            """,
+            parametros=(vid,),
+        )
+        detalle_compras.append(
+            {
+                "venta_id": vid,
+                "fecha": fecha,
+                "total": total,
+                "items": items,
+            }
+        )
+
+    abonos = consult(
+        ruta=ruta,
+        consulta="""
+        SELECT id, fecha, monto, nota
+        FROM abonos
+        WHERE cliente_id = ?
+        ORDER BY fecha DESC
+        """,
+        parametros=(cid,),
+    )
+
+    return {
+        "cliente_id": cid,
+        "nombre": nombre,
+        "telefono": telefono or "No registrado",
+        "saldo_actual": saldo,
+        "compras_fiadas": detalle_compras,
+        "abonos": abonos,
+    }
