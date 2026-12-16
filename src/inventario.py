@@ -217,3 +217,15 @@ def registrar_salida(move: DataMovimiento, ruta: str = DB_PATH):
         )
     except sql.IntegrityError as e:
         raise ValueError("El producto especificado no existe.") from e
+
+def eliminar_producto_inteligente(prod_id: int, ruta: str = DB_PATH) -> str:
+    """Borra físicamente el producto si no tiene historial; si tiene ventas/movimientos, lo desactiva."""
+    tiene_ventas = consult(ruta=ruta, consulta="SELECT 1 FROM detalle_venta WHERE producto_id = ? LIMIT 1", parametros=(prod_id,))
+    tiene_movs = consult(ruta=ruta, consulta="SELECT 1 FROM movimientos_inventario WHERE producto_id = ? LIMIT 1", parametros=(prod_id,))
+
+    if tiene_ventas or tiene_movs:
+        desactivar_producto(prod_id, ruta=ruta)
+        return "desactivado"
+
+    consult(ruta=ruta, consulta="DELETE FROM productos WHERE id = ?", parametros=(prod_id,))
+    return "eliminado"

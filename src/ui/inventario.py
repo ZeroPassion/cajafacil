@@ -9,7 +9,7 @@ from src.inventario import (
     listar_productos,
     crear_producto,
     editar_producto,
-    desactivar_producto,
+    eliminar_producto_inteligente,
     registrar_entrada,
     registrar_salida,
 )
@@ -26,24 +26,56 @@ class PantallaInventario(ttk.Frame):
         barra = ttk.Frame(self)
         barra.pack(fill="x", pady=(0, 10))
 
-        ttk.Button(barra, text="+ Nuevo Producto", command=self._abrir_modal_crear).pack(side="left", padx=(0, 5))
-        ttk.Button(barra, text="Editar", command=self._abrir_modal_editar).pack(side="left", padx=5)
-        ttk.Button(barra, text="Desactivar", command=self._desactivar_seleccionado).pack(side="left", padx=5)
+        ttk.Button(
+            barra, text="+ Nuevo Producto", command=self._abrir_modal_crear
+        ).pack(side="left", padx=(0, 5))
+        ttk.Button(barra, text="Editar", command=self._abrir_modal_editar).pack(
+            side="left", padx=5
+        )
+        ttk.Button(
+            barra, text="Eliminar / Desactivar", command=self._eliminar_seleccionado
+        ).pack(side="left", padx=5)
 
         ttk.Separator(barra, orient="vertical").pack(side="left", fill="y", padx=10)
 
-        ttk.Button(barra, text="+ Entrada Stock", command=lambda: self._abrir_modal_movimiento("e")).pack(side="left", padx=5)
-        ttk.Button(barra, text="- Salida Stock", command=lambda: self._abrir_modal_movimiento("s")).pack(side="left", padx=5)
+        ttk.Button(
+            barra,
+            text="+ Entrada Stock",
+            command=lambda: self._abrir_modal_movimiento("e"),
+        ).pack(side="left", padx=5)
+        ttk.Button(
+            barra,
+            text="- Salida Stock",
+            command=lambda: self._abrir_modal_movimiento("s"),
+        ).pack(side="left", padx=5)
 
-        ttk.Button(barra, text="Actualizar", command=self.cargar_productos).pack(side="right")
-        
+        ttk.Button(barra, text="Actualizar", command=self.cargar_productos).pack(
+            side="right"
+        )
+
         # Tabla de visualizacion
         style = ttk.Style()
         style.configure("Treeview", rowheight=28, font=("TkDefaultFont", 10))
-        style.configure("Treeview.Heading", font=("TkDefaultFont", 10, "bold"), relief="raised", borderwidth=1)
+        style.configure(
+            "Treeview.Heading",
+            font=("TkDefaultFont", 10, "bold"),
+            relief="raised",
+            borderwidth=1,
+        )
 
-        columnas = ("id", "nombre", "categoria", "costo", "precio", "stock", "stock_min")
-        self.tabla = ttk.Treeview(self, columns=columnas, show="headings", selectmode="browse")
+        columnas = (
+            "id",
+            "nombre",
+            "categoria",
+            "costo",
+            "precio",
+            "stock",
+            "stock_min",
+        )
+        self.tabla = ttk.Treeview(
+            self, columns=columnas, show="headings", selectmode="browse"
+        )
+        self.tabla.bind("<Delete>", lambda e: self._eliminar_seleccionado())
 
         encabezados = {
             "id": ("ID", 50, "center"),
@@ -82,7 +114,9 @@ class PantallaInventario(ttk.Frame):
         try:
             filas = listar_productos()
             for idx, row in enumerate(filas):
-                prod_id, nombre, categoria, costo, precio, stock, stock_min, activo = row
+                prod_id, nombre, categoria, costo, precio, stock, stock_min, activo = (
+                    row
+                )
                 self.productos_cache[prod_id] = {
                     "id": prod_id,
                     "nombre": nombre,
@@ -119,7 +153,9 @@ class PantallaInventario(ttk.Frame):
     def _obtener_producto_seleccionado(self):
         seleccion = self.tabla.selection()
         if not seleccion:
-            messagebox.showwarning("Atención", "Selecciona un producto de la tabla primero.")
+            messagebox.showwarning(
+                "Atención", "Selecciona un producto de la tabla primero."
+            )
             return None
         valores = self.tabla.item(seleccion[0])["values"]
         prod_id = int(valores[0])
@@ -163,8 +199,12 @@ class PantallaInventario(ttk.Frame):
         if producto:
             entries["nombre"].insert(0, producto["nombre"])
             entries["categoria"].insert(0, producto["categoria"])
-            entries["costo"].insert(0, centavos_a_pesos(producto["costo"], incluir_simbolo=False))
-            entries["precio"].insert(0, centavos_a_pesos(producto["precio"], incluir_simbolo=False))
+            entries["costo"].insert(
+                0, centavos_a_pesos(producto["costo"], incluir_simbolo=False)
+            )
+            entries["precio"].insert(
+                0, centavos_a_pesos(producto["precio"], incluir_simbolo=False)
+            )
             entries["stock"].insert(0, str(producto["stock"]))
             entries["stock_min"].insert(0, str(producto["stock_minimo"]))
 
@@ -196,7 +236,9 @@ class PantallaInventario(ttk.Frame):
                         stock_ini = int(entries["stock"].get().strip() or "0")
                         stock_min = int(entries["stock_min"].get().strip() or "0")
                     except ValueError:
-                        raise ValueError("El stock inicial y mínimo deben ser números enteros.")
+                        raise ValueError(
+                            "El stock inicial y mínimo deben ser números enteros."
+                        )
 
                     if stock_ini < 0 or stock_min < 0:
                         raise ValueError("El stock no puede ser negativo.")
@@ -211,7 +253,9 @@ class PantallaInventario(ttk.Frame):
                     )
                     res = crear_producto(nuevo)
                     if res is None:
-                        raise ValueError("No se pudo crear el producto. Verifica que el nombre no esté repetido.")
+                        raise ValueError(
+                            "No se pudo crear el producto. Verifica que el nombre no esté repetido."
+                        )
 
                 modal.destroy()
                 self.cargar_productos()
@@ -221,14 +265,18 @@ class PantallaInventario(ttk.Frame):
             except Exception as e:
                 messagebox.showerror("Error inesperado", str(e), parent=modal)
 
-        ttk.Button(frame, text="Guardar", command=guardar).grid(row=len(campos), column=0, columnspan=2, pady=15)
+        ttk.Button(frame, text="Guardar", command=guardar).grid(
+            row=len(campos), column=0, columnspan=2, pady=15
+        )
 
     def _abrir_modal_movimiento(self, tipo: str):
         producto = self._obtener_producto_seleccionado()
         if not producto:
             return
 
-        titulo = "Registrar Entrada de Stock" if tipo == "e" else "Registrar Salida de Stock"
+        titulo = (
+            "Registrar Entrada de Stock" if tipo == "e" else "Registrar Salida de Stock"
+        )
         modal = tk.Toplevel(self)
         modal.title(titulo)
         modal.geometry("340x210")
@@ -239,15 +287,19 @@ class PantallaInventario(ttk.Frame):
         frame = ttk.Frame(modal, padding=15)
         frame.pack(fill="both", expand=True)
 
-        ttk.Label(frame, text=f"Producto: {producto['nombre']}", font=("TkDefaultFont", 9, "bold")).grid(
-            row=0, column=0, columnspan=2, sticky="w", pady=(0, 10)
-        )
+        ttk.Label(
+            frame,
+            text=f"Producto: {producto['nombre']}",
+            font=("TkDefaultFont", 9, "bold"),
+        ).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 10))
 
         ttk.Label(frame, text="Cantidad:").grid(row=1, column=0, sticky="w", pady=5)
         entry_cant = ttk.Entry(frame, width=24)
         entry_cant.grid(row=1, column=1, pady=5)
 
-        ttk.Label(frame, text="Nota (opcional):").grid(row=2, column=0, sticky="w", pady=5)
+        ttk.Label(frame, text="Nota (opcional):").grid(
+            row=2, column=0, sticky="w", pady=5
+        )
         entry_nota = ttk.Entry(frame, width=24)
         entry_nota.grid(row=2, column=1, pady=5)
 
@@ -280,20 +332,26 @@ class PantallaInventario(ttk.Frame):
             except Exception as e:
                 messagebox.showerror("Error en movimiento", str(e), parent=modal)
 
-        ttk.Button(frame, text="Confirmar", command=confirmar).grid(row=3, column=0, columnspan=2, pady=15)
+        ttk.Button(frame, text="Confirmar", command=confirmar).grid(
+            row=3, column=0, columnspan=2, pady=15
+        )
 
-    def _desactivar_seleccionado(self):
+    def _eliminar_seleccionado(self):
         producto = self._obtener_producto_seleccionado()
         if not producto:
             return
 
-        if not messagebox.askyesno("Confirmar", f"¿Desactivar '{producto['nombre']}' del inventario?"):
+        if not messagebox.askyesno("Confirmar", f"¿Eliminar o desactivar '{producto['nombre']}'?"):
             return
 
         try:
-            desactivar_producto(producto["id"])
+            accion = eliminar_producto_inteligente(producto["id"])
             self.cargar_productos()
-            self.lbl_estado.config(text=f"Producto '{producto['nombre']}' desactivado correctamente.")
-            messagebox.showinfo("Desactivado", f"El producto '{producto['nombre']}' fue desactivado y retirado de la lista activa.")
-        except ValueError as e:
+            if accion == "eliminado":
+                self.lbl_estado.config(text=f"Producto '{producto['nombre']}' eliminado permanentemente.")
+                messagebox.showinfo("Eliminado", f"'{producto['nombre']}' fue eliminado de la base de datos (sin movimientos previos).")
+            else:
+                self.lbl_estado.config(text=f"Producto '{producto['nombre']}' desactivado.")
+                messagebox.showinfo("Desactivado", f"'{producto['nombre']}' tiene historial de ventas/stock, por lo que fue desactivado.")
+        except Exception as e:
             messagebox.showerror("Error", str(e))

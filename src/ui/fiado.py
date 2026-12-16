@@ -1,8 +1,15 @@
+import os
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 from src.ui.helpers import pesos_a_centavos, centavos_a_pesos
-from src.clientes import listar_clientes, crear_cliente, desactivar_cliente
-from src.fiado import clientes_con_deuda, saldo_cliente, registrar_abono
+from src.clientes import listar_clientes, crear_cliente, eliminar_cliente_inteligente
+from src.fiado import (
+    clientes_con_deuda,
+    saldo_cliente,
+    registrar_abono,
+    estado_cuenta_cliente,
+)
+from src.ui.recibo_pdf import generar_recibo_pdf
 
 
 class PantallaFiado(ttk.Frame):
@@ -24,7 +31,10 @@ class PantallaFiado(ttk.Frame):
             side="left", padx=5
         )
         ttk.Button(
-            barra, text="Desactivar Cliente", command=self._desactivar_cliente
+            barra, text="Imprimir Recibo PDF", command=self._generar_recibo_seleccionado
+        ).pack(side="left", padx=5)
+        ttk.Button(
+            barra, text="Eliminar / Desactivar", command=self._eliminar_cliente
         ).pack(side="left", padx=5)
 
         ttk.Separator(barra, orient="vertical").pack(side="left", fill="y", padx=10)
@@ -46,6 +56,7 @@ class PantallaFiado(ttk.Frame):
         self.tabla = ttk.Treeview(
             self, columns=columnas, show="headings", selectmode="browse"
         )
+        self.tabla.bind("<Delete>", lambda e: self._eliminar_cliente())
 
         encabezados = {
             "id": ("ID", 50, "center"),
@@ -251,7 +262,33 @@ class PantallaFiado(ttk.Frame):
             row=4, column=0, columnspan=2, pady=15
         )
 
-    def _desactivar_cliente(self):
+    def _generar_recibo_seleccionado(self):
+        cliente = self._obtener_cliente_seleccionado()
+        if not cliente:
+            return
+
+        nombre_sugerido = f"Estado_Cuenta_{cliente['nombre'].replace(' ', '_')}.pdf"
+        ruta_pdf = filedialog.asksaveasfilename(
+            title="Guardar Comprobante PDF",
+            defaultextension=".pdf",
+            initialfile=nombre_sugerido,
+            filetypes=[("Archivo PDF", "*.pdf")],
+        )
+        if not ruta_pdf:
+            return
+
+        try:
+            datos = estado_cuenta_cliente(cliente["id"])
+            generar_recibo_pdf(datos, ruta_pdf)
+            messagebox.showinfo(
+                "Recibo generado", f"Comprobante guardado en:\n{ruta_pdf}"
+            )
+            if os.name == "nt":
+                os.startfile(ruta_pdf)
+        except Exception as e:
+            messagebox.showerror("Error al generar PDF", str(e))
+
+    def _eliminar_cliente(self):
         cliente = self._obtener_cliente_seleccionado()
         if not cliente:
             return
@@ -259,20 +296,27 @@ class PantallaFiado(ttk.Frame):
         if cliente["saldo"] > 0:
             messagebox.showwarning(
                 "Deuda pendiente",
-                f"No se recomienda desactivar a '{cliente['nombre']}' porque aún debe {centavos_a_pesos(cliente['saldo'])}.",
+                f"No puedes eliminar ni desactivar a '{cliente['nombre']}' porque debe {centavos_a_pesos(cliente['saldo'])}.",
             )
             return
 
         if not messagebox.askyesno(
-            "Confirmar", f"¿Desactivar al cliente '{cliente['nombre']}'?"
+            "Confirmar", f"¿Eliminar o desactivar a '{cliente['nombre']}'?"
         ):
             return
 
         try:
-            desactivar_cliente(cliente["id"])
+            accion = eliminar_cliente_inteligente(cliente["id"])
             self.cargar_datos()
-            messagebox.showinfo(
-                "Desactivado", f"Cliente '{cliente['nombre']}' desactivado."
-            )
-        except ValueError as e:
+            if accion == "eliminado":
+                messagebox.showinfo(
+                    "Eliminado",
+                    f"Cliente '{cliente['nombre']}' eliminado definitivamente (no tenía historial).",
+                )
+            else:
+                messagebox.showinfo(
+                    "Desactivado",
+                    f"Cliente '{cliente['nombre']}' desactivado para conservar su historial contable.",
+                )
+        except Exception as e:
             messagebox.showerror("Error", str(e))
