@@ -23,6 +23,9 @@ class PantallaVentas(ttk.Frame):
 
     def _construir_ui(self):
         # --- Sección 1: Agregar producto al carrito ---
+        frame_agregar = ttk.LabelFrame(self, text="Agregar Producto", padding=10)
+        frame_agregar.pack(fill="x", pady=(0, 10))
+
         ttk.Label(frame_agregar, text="Buscar:").pack(side="left", padx=(0, 4))
         self.var_buscar_prod = tk.StringVar()
         entry_buscar = ttk.Entry(
@@ -30,9 +33,6 @@ class PantallaVentas(ttk.Frame):
         )
         entry_buscar.pack(side="left", padx=(0, 8))
         entry_buscar.bind("<KeyRelease>", lambda e: self._filtrar_productos_combo())
-
-        frame_agregar = ttk.LabelFrame(self, text="Agregar Producto", padding=10)
-        frame_agregar.pack(fill="x", pady=(0, 10))
 
         ttk.Label(frame_agregar, text="Producto:").pack(side="left", padx=(0, 5))
         self.combo_producto = ttk.Combobox(frame_agregar, state="readonly", width=35)
