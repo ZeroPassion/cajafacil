@@ -1,11 +1,12 @@
 import tkinter as tk
-from tkinter import ttk, messagebox
-from src.db import crear_tablas, respaldar_bd
+from tkinter import ttk, messagebox, filedialog
+from src.db import crear_tablas, respaldar_bd, restaurar_bd
 from src.ui.inventario import PantallaInventario
 from src.ui.ventas import PantallaVentas
 from src.ui.fiado import PantallaFiado
 from src.ui.gastos import PantallaGastos
 from src.ui.resumen import PantallaResumen
+
 
 class CajaFacilApp(tk.Tk):
     def __init__(self):
@@ -27,15 +28,50 @@ class CajaFacilApp(tk.Tk):
         top = ttk.Frame(self, padding=(12, 8, 12, 0))
         top.pack(fill="x")
 
-        ttk.Label(top, text="CajaFácil", font=("TkDefaultFont", 13, "bold")).pack(side="left")
-        ttk.Button(top, text="Respaldar Base de Datos", command=self._hacer_respaldo).pack(side="right")
+        ttk.Label(top, text="CajaFácil", font=("TkDefaultFont", 13, "bold")).pack(
+            side="left"
+        )
+        ttk.Button(
+            top, text="Respaldar Base de Datos", command=self._hacer_respaldo
+        ).pack(side="right")
+        ttk.Button(
+            top, text="Restaurar Respaldo", command=self._restaurar_respaldo
+        ).pack(side="right", padx=(0, 6))
 
     def _hacer_respaldo(self):
         try:
             ruta_backup = respaldar_bd()
-            messagebox.showinfo("Respaldo exitoso", f"Copia de seguridad guardada en:\n{ruta_backup}")
+            messagebox.showinfo(
+                "Respaldo exitoso", f"Copia de seguridad guardada en:\n{ruta_backup}"
+            )
         except Exception as e:
             messagebox.showerror("Error al respaldar", str(e))
+
+    def _restaurar_respaldo(self):
+        ruta = filedialog.askopenfilename(
+            title="Seleccionar copia de seguridad",
+            initialdir="respaldos",
+            filetypes=[("Base de datos SQLite", "*.db")],
+        )
+        if not ruta:
+            return
+
+        if not messagebox.askyesno(
+            "Confirmar restauración",
+            "Esto reemplazará los datos actuales con la copia seleccionada (se guardará un respaldo automático previo). ¿Continuar?",
+        ):
+            return
+
+        try:
+            restaurar_bd(ruta)
+            # Refresca la pestaña que esté abierta actualmente
+            self._al_cambiar_pestana(None)
+            messagebox.showinfo(
+                "Restauración completa",
+                "La base de datos fue restaurada correctamente.",
+            )
+        except Exception as e:
+            messagebox.showerror("Error al restaurar", str(e))
 
     def _construir_pestanas(self):
         self.notebook = ttk.Notebook(self)

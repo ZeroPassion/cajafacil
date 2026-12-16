@@ -196,3 +196,12 @@ def respaldar_bd(ruta_origen: str = DB_PATH, carpeta_destino: str = "respaldos")
     ruta_respaldo = os.path.join(carpeta_destino, f"cajafacil_backup_{marca_tiempo}.db")
     shutil.copy2(ruta_origen, ruta_respaldo)
     return ruta_respaldo
+
+def restaurar_bd(ruta_respaldo: str, ruta_destino: str = DB_PATH):
+    """Sobrescribe la base de datos actual con un archivo de respaldo válido."""
+    if not os.path.exists(ruta_respaldo):
+        raise ValueError("El archivo de respaldo seleccionado no existe.")
+    # Crea un respaldo de emergencia del estado actual antes de sobrescribir
+    if os.path.exists(ruta_destino):
+        respaldar_bd(ruta_origen=ruta_destino)
+    shutil.copy2(ruta_respaldo, ruta_destino)
