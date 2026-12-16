@@ -1,8 +1,10 @@
 import sqlite3 as sql
+import shutil
+import os
+from datetime import datetime
 from contextlib import closing
 
 DB_PATH = "cajafacil_database.db"
-
 
 def consult(ruta: str = DB_PATH, consulta: str = "", parametros: tuple = ()):
     """Funcion maestra para hacer operaciones en la base de datos
@@ -35,7 +37,6 @@ def consult(ruta: str = DB_PATH, consulta: str = "", parametros: tuple = ()):
             print(f"La consulta ha fallado: {err=}, {type(err)=}")
             raise
 
-
 def ejecutar_transaccion(ruta: str = DB_PATH, operaciones: tuple = ()):
     """Ejecuta un numero de consultas seguidas, cancelando en casos especificos para no procesar erorres dentro de la base de datos.
 
@@ -65,7 +66,6 @@ def ejecutar_transaccion(ruta: str = DB_PATH, operaciones: tuple = ()):
             print(f"Error general de SQLite: {e}")
             raise
 
-
 def transaccion(trabajo, ruta: str = DB_PATH):
     """Presta cursor a callback para hacer operaciones especificas con mayor libertad.
 
@@ -87,10 +87,8 @@ def transaccion(trabajo, ruta: str = DB_PATH):
             conn.rollback()
             raise
 
-
 # NOTA: Todos el dinero sera puesto en CENTAVOS para evitar errores de redondeo. Dado a que este programa no va dirigido a grandes compañias que
 # manejan billones de pesos, considero que esto es lo mejor.
-
 
 def crear_tablas(ruta=DB_PATH):
     """Funcion para crear las multiples tablas dentro de la base de datos en caso de que no existan"""
@@ -188,3 +186,13 @@ def crear_tablas(ruta=DB_PATH):
             CONSTRAINT chk_monto CHECK (monto > 0)
         )""",
     )
+
+def respaldar_bd(ruta_origen: str = DB_PATH, carpeta_destino: str = "respaldos") -> str:
+    """Crea una copia de seguridad fechada de la base de datos."""
+    if not os.path.exists(ruta_origen):
+        raise ValueError("No se encontró el archivo de base de datos para respaldar.")
+    os.makedirs(carpeta_destino, exist_ok=True)
+    marca_tiempo = datetime.now().strftime("%Y%m%d_%H%M%S")
+    ruta_respaldo = os.path.join(carpeta_destino, f"cajafacil_backup_{marca_tiempo}.db")
+    shutil.copy2(ruta_origen, ruta_respaldo)
+    return ruta_respaldo
