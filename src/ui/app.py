@@ -1,6 +1,6 @@
 import tkinter as tk
-from tkinter import ttk
-from src.db import crear_tablas
+from tkinter import ttk, messagebox
+from src.db import crear_tablas, respaldar_bd
 from src.ui.inventario import PantallaInventario
 from src.ui.ventas import PantallaVentas
 from src.ui.fiado import PantallaFiado
@@ -13,14 +13,29 @@ class CajaFacilApp(tk.Tk):
         crear_tablas()
 
         self.title("CajaFácil - Gestión de Negocio")
-        self.geometry("960x580")
-        self.minsize(820, 480)
+        self.geometry("980x600")
+        self.minsize(840, 500)
 
         style = ttk.Style(self)
         if "clam" in style.theme_names():
             style.theme_use("clam")
 
+        self._construir_barra_superior()
         self._construir_pestanas()
+
+    def _construir_barra_superior(self):
+        top = ttk.Frame(self, padding=(12, 8, 12, 0))
+        top.pack(fill="x")
+
+        ttk.Label(top, text="CajaFácil", font=("TkDefaultFont", 13, "bold")).pack(side="left")
+        ttk.Button(top, text="Respaldar Base de Datos", command=self._hacer_respaldo).pack(side="right")
+
+    def _hacer_respaldo(self):
+        try:
+            ruta_backup = respaldar_bd()
+            messagebox.showinfo("Respaldo exitoso", f"Copia de seguridad guardada en:\n{ruta_backup}")
+        except Exception as e:
+            messagebox.showerror("Error al respaldar", str(e))
 
     def _construir_pestanas(self):
         self.notebook = ttk.Notebook(self)

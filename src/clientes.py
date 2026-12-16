@@ -93,3 +93,15 @@ def desactivar_cliente(ID, ruta: str = DB_PATH):
     if result == None:
         raise ValueError("La entrada asociada con el ID no existe.")
     return result
+
+def eliminar_cliente_inteligente(cli_id: int, ruta: str = DB_PATH) -> str:
+    """Borra físicamente el cliente si no tiene historial; si tiene ventas/abonos, lo desactiva."""
+    tiene_ventas = consult(ruta=ruta, consulta="SELECT 1 FROM ventas WHERE cliente_id = ? LIMIT 1", parametros=(cli_id,))
+    tiene_abonos = consult(ruta=ruta, consulta="SELECT 1 FROM abonos WHERE cliente_id = ? LIMIT 1", parametros=(cli_id,))
+
+    if tiene_ventas or tiene_abonos:
+        desactivar_cliente(cli_id, ruta=ruta)
+        return "desactivado"
+
+    consult(ruta=ruta, consulta="DELETE FROM clientes WHERE id = ?", parametros=(cli_id,))
+    return "eliminado"

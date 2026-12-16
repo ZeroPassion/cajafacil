@@ -1,10 +1,12 @@
+import os
 import tkinter as tk
 from tkinter import ttk, messagebox
 from src.ui.helpers import centavos_a_pesos
 from src.inventario import listar_productos
-from src.clientes import listar_clientes
-from src.ventas import LineaVenta, registrar_venta
 from src.clientes import listar_clientes, crear_cliente
+from src.ventas import LineaVenta, registrar_venta
+from src.fiado import estado_cuenta_cliente
+from src.ui.recibo_pdf import generar_recibo_pdf
 
 
 class PantallaVentas(ttk.Frame):
@@ -21,6 +23,14 @@ class PantallaVentas(ttk.Frame):
 
     def _construir_ui(self):
         # --- Sección 1: Agregar producto al carrito ---
+        ttk.Label(frame_agregar, text="Buscar:").pack(side="left", padx=(0, 4))
+        self.var_buscar_prod = tk.StringVar()
+        entry_buscar = ttk.Entry(
+            frame_agregar, textvariable=self.var_buscar_prod, width=16
+        )
+        entry_buscar.pack(side="left", padx=(0, 8))
+        entry_buscar.bind("<KeyRelease>", lambda e: self._filtrar_productos_combo())
+
         frame_agregar = ttk.LabelFrame(self, text="Agregar Producto", padding=10)
         frame_agregar.pack(fill="x", pady=(0, 10))
 
@@ -143,6 +153,19 @@ class PantallaVentas(ttk.Frame):
         except Exception as e:
             messagebox.showerror("Error al cargar catálogos", str(e))
 
+    def _filtrar_productos_combo(self):
+        filtro = self.var_buscar_prod.get().strip().lower()
+        coincidencias = [
+            etiqueta
+            for etiqueta in self.productos_map.keys()
+            if filtro in etiqueta.lower()
+        ]
+        self.combo_producto["values"] = coincidencias
+        if coincidencias:
+            self.combo_producto.current(0)
+        else:
+            self.combo_producto.set("")
+
     def _toggle_cliente(self):
         if self.var_pago.get() == "f":
             self.combo_cliente.configure(state="readonly")
@@ -252,10 +275,29 @@ class PantallaVentas(ttk.Frame):
             venta_id = registrar_venta(
                 lineas=lineas, tipo_pago=tipo_pago, cliente_id=cliente_id
             )
-            messagebox.showinfo(
-                "Venta registrada", f"Venta #{venta_id} guardada correctamente."
-            )
+
+            if tipo_pago == "f" and cliente_id is not None:
+                os.makedirs("recibos", exist_ok=True)
+                datos_cuenta = estado_cuenta_cliente(cliente_id)
+                nombre_limpio = datos_cuenta["nombre"].replace(" ", "_")
+                ruta_pdf = os.path.join(
+                    "recibos", f"Recibo_Venta_{venta_id}_{nombre_limpio}.pdf"
+                )
+                generar_recibo_pdf(datos_cuenta, ruta_pdf)
+
+                messagebox.showinfo(
+                    "Venta fiada registrada",
+                    f"Venta #{venta_id} guardada.\nRecibo PDF generado en:\n{ruta_pdf}",
+                )
+                if os.name == "nt":
+                    os.startfile(ruta_pdf)
+            else:
+                messagebox.showinfo(
+                    "Venta registrada", f"Venta #{venta_id} guardada correctamente."
+                )
+
             self.carrito.clear()
+            self.var_buscar_prod.set("")
             self._refrescar_tabla_carrito()
             self.recargar_catalogos()
         except ValueError as e:
